@@ -14,11 +14,7 @@ PAR Checker is a Windows app for creating PAR2 recovery sets, verifying PAR1 and
 - **Control verification and repair.** Choose manual or automatic verification, monitor an incomplete set for file changes, enable automatic repair, set CPU usage, and choose what to do with damaged originals and recovery files after repair.
 - **Open sets from File Explorer.** Register PAR1 or PAR2 files and send one or more selected files to PAR Checker from the right-click menu.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/JDawgTechie/PAR-Checker/main/docs/images/par-checker.png">
-  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/JDawgTechie/PAR-Checker/main/docs/images/par-checker-light.png">
-  <img src="docs/images/par-checker-light.png" alt="PAR Checker showing grouped recovery sets and the files protected by an expanded set">
-</picture>
+![PAR Checker showing grouped recovery sets and the files protected by an expanded set](docs/images/par-checker.png)
 
 *Example batch with one set ready to repair and another already verified.*
 
