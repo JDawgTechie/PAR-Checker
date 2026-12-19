@@ -882,12 +882,35 @@ public partial class MainWindow : Window
 
     private void UpdateRecoveryGroup(RecoveryGroup updatedGroup)
     {
-        int index = recoveryGroups.FindIndex(group => string.Equals(group.Path, updatedGroup.Path, StringComparison.OrdinalIgnoreCase));
-        if (index < 0) recoveryGroups.Add(updatedGroup);
-        else recoveryGroups[index] = updatedGroup;
         if (string.Equals(updatedGroup.Path, currentArchive, StringComparison.OrdinalIgnoreCase))
             check = updatedGroup.Result;
-        ShowRecoveryRows();
+        int index = recoveryGroups.FindIndex(group => string.Equals(group.Path, updatedGroup.Path, StringComparison.OrdinalIgnoreCase));
+        var rows = RowsForGroup(updatedGroup).ToArray();
+        if (index < 0)
+        {
+            recoveryGroups.Add(updatedGroup);
+            foreach (FileRow row in rows) fileRows.Add(row);
+        }
+        else
+        {
+            RecoveryGroup previous = recoveryGroups[index];
+            recoveryGroups[index] = updatedGroup;
+            int first = 0;
+            while (fileRows[first].Group != previous) first++;
+            FileRow? selected = FileGrid.SelectedItems.Cast<FileRow>().FirstOrDefault(row => row.Group == previous);
+            updatingRows = true;
+            try
+            {
+                fileRows[first] = rows[0];
+                while (first + 1 < fileRows.Count && fileRows[first + 1].Group == previous)
+                    fileRows.RemoveAt(first + 1);
+                for (int offset = 1; offset < rows.Length; offset++) fileRows.Insert(first + offset, rows[offset]);
+                if (selected != null)
+                    FileGrid.SelectedItems.Add(rows.FirstOrDefault(row => row.IsHeader == selected.IsHeader && row.Name == selected.Name) ?? rows[0]);
+            }
+            finally { updatingRows = false; }
+        }
+        EmptyHint.Visibility = Visibility.Collapsed;
     }
 
     private void SetCurrentArchive(string path)
@@ -989,28 +1012,31 @@ public partial class MainWindow : Window
             fileRows.Clear();
             foreach (RecoveryGroup group in recoveryGroups)
             {
-                group.SetExpanded(expandedRecoveryPaths.Contains(group.Path));
-                var header = new FileRow(group, true, Path.GetFileName(group.Path),
-                    group.Result is { } result ? DisplaySize(result.Files.Sum(file => file.File.Length)) : "—",
-                    group.Result is { } verified ? GroupStatus(verified) : group.Status,
-                    group.Result?.MissingBlocks.ToString("N0") ?? "—");
-                fileRows.Add(header);
                 bool selectedGroup = savedSelection.TryGetValue(group.Path, out string? selectedFile);
-                FileRow selection = header;
-                if (group.Expanded)
+                FileRow? selection = null;
+                foreach (FileRow row in RowsForGroup(group))
                 {
-                    foreach (FileRow child in ProtectedFileRows(group))
-                    {
-                        fileRows.Add(child);
-                        if (child.Name == selectedFile) selection = child;
-                    }
+                    fileRows.Add(row);
+                    if (row.IsHeader || row.Name == selectedFile) selection = row;
                 }
-                if (selectedGroup) FileGrid.SelectedItems.Add(selection);
+                if (selectedGroup && selection != null) FileGrid.SelectedItems.Add(selection);
             }
             if (FileGrid.SelectedItem is FileRow selected) FileGrid.ScrollIntoView(selected);
         }
         finally { updatingRows = false; }
         EmptyHint.Visibility = Visibility.Collapsed;
+    }
+
+    private IEnumerable<FileRow> RowsForGroup(RecoveryGroup group)
+    {
+        group.SetExpanded(expandedRecoveryPaths.Contains(group.Path));
+        var result = group.Result;
+        yield return new FileRow(group, true, Path.GetFileName(group.Path),
+            result == null ? "—" : DisplaySize(result.Files.Sum(file => file.File.Length)),
+            result == null ? group.Status : GroupStatus(result),
+            result?.MissingBlocks.ToString("N0") ?? "—");
+        if (!group.Expanded) yield break;
+        foreach (FileRow row in ProtectedFileRows(group)) yield return row;
     }
 
     private static IEnumerable<FileRow> ProtectedFileRows(RecoveryGroup group) =>

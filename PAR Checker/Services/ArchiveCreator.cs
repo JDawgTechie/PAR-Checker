@@ -11,7 +11,8 @@ internal static class ArchiveCreator
 {
     private sealed record Source(string Path, long Length, byte[] Description, byte[] Checksums)
     {
-        internal string SortKey => Convert.ToHexString(Description.AsSpan(0, 16).ToArray().Reverse().ToArray());
+        internal (ulong High, ulong Low) SortKey =>
+            (BinaryPrimitives.ReadUInt64LittleEndian(Description.AsSpan(8)), BinaryPrimitives.ReadUInt64LittleEndian(Description));
     }
 
     private sealed record Volume(string Target, string Temporary, SafeFileHandle Handle, int First, int Count);
@@ -58,7 +59,7 @@ internal static class ArchiveCreator
                 meter.Advance();
             });
             meter.Finish();
-            sources = sources.OrderBy(source => source.SortKey, StringComparer.Ordinal).ToArray();
+            sources = sources.OrderBy(source => source.SortKey).ToArray();
             byte[] main = new byte[12 + sources.Length * 16];
             BinaryPrimitives.WriteInt64LittleEndian(main, blockSize);
             BinaryPrimitives.WriteInt32LittleEndian(main.AsSpan(8), sources.Length);

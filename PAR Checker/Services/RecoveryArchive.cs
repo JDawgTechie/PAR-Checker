@@ -41,7 +41,7 @@ internal sealed class RecoveryArchive
     internal required string[] VolumePaths { get; init; }
 
     private static string Type(string name) => ("PAR 2.0\0" + name).PadRight(16, '\0');
-    private sealed record Packet(string Type, string Set, string Path, long Offset, int Size, byte[] Data);
+    private sealed record Packet(string Type, string Path, long Offset, int Size, byte[] Data);
 
     internal static RecoveryArchive Open(string archive, int workers, CancellationToken token, string? dataFolder = null)
     {
@@ -49,7 +49,7 @@ internal sealed class RecoveryArchive
         string folder = Path.GetDirectoryName(archive)!;
         dataFolder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataFolder ?? folder));
         if (Par1Archive.IsPath(archive)) return Par1Archive.Open(archive, dataFolder, workers, token);
-        string set = ReadSet(archive, token);
+        Guid set = ReadSetId(archive, token);
         var packets = new ConcurrentBag<Packet>();
         var volumes = Directory.EnumerateFiles(folder, "*.par2")
             .Append(archive).Distinct(StringComparer.OrdinalIgnoreCase);
@@ -57,7 +57,7 @@ internal sealed class RecoveryArchive
             path => Scan(path, set, packets, token));
 
         var main = packets.FirstOrDefault(packet => packet.Type == MainType && packet.Data.Length >= 12 &&
-            Convert.ToHexString(MD5.HashData(packet.Data)) == set)
+            new Guid(MD5.HashData(packet.Data)) == set)
             ?? throw new InvalidDataException("The PAR2 set is missing a valid main packet.");
         long size = BinaryPrimitives.ReadInt64LittleEndian(main.Data);
         int recoverable = BinaryPrimitives.ReadInt32LittleEndian(main.Data.AsSpan(8));
@@ -74,7 +74,7 @@ internal sealed class RecoveryArchive
         long sourceBlocks = 0;
         for (int i = 0; i < count; i++)
         {
-            string id = Convert.ToHexString(main.Data.AsSpan(12 + i * 16, 16));
+            var id = new Guid(main.Data.AsSpan(12 + i * 16, 16));
             if (!descriptions.TryGetValue(id, out byte[]? data))
                 throw new InvalidDataException("A protected file description is missing from the PAR2 set.");
             long length = BinaryPrimitives.ReadInt64LittleEndian(data.AsSpan(48));
@@ -159,24 +159,26 @@ internal sealed class RecoveryArchive
         catch (DecoderFallbackException) { return Encoding.Latin1.GetString(data); }
     }
 
-    private static Dictionary<string, byte[]> IndexPackets(IEnumerable<Packet> packets, string type, int minimum) =>
+    private static Dictionary<Guid, byte[]> IndexPackets(IEnumerable<Packet> packets, string type, int minimum) =>
         packets.Where(packet => packet.Type == type && packet.Data.Length >= minimum)
-            .GroupBy(packet => Convert.ToHexString(packet.Data.AsSpan(0, 16)))
+            .GroupBy(packet => new Guid(packet.Data.AsSpan(0, 16)))
             .ToDictionary(group => group.Key, group => group.First().Data);
 
-    internal static string ReadSet(string path, CancellationToken token)
+    internal static string ReadSet(string path, CancellationToken token) => ReadSetId(path, token).ToString("N");
+
+    private static Guid ReadSetId(string path, CancellationToken token)
     {
         using var stream = OpenVolume(path);
         var header = new byte[HeaderLength];
-        while (TryHeader(stream, header, token, out _, out _))
-            return Convert.ToHexString(header.AsSpan(32, 16));
+        if (TryHeader(stream, header, token, out _, out _))
+            return new Guid(header.AsSpan(32, 16));
         throw new InvalidDataException("The selected file has no readable PAR2 packets.");
     }
 
     private static FileStream OpenVolume(string path) =>
         new(path, FileMode.Open, FileAccess.Read, FileShare.Read, BufferSize, FileOptions.SequentialScan);
 
-    private static void Scan(string path, string wantedSet, ConcurrentBag<Packet> packets, CancellationToken token)
+    private static void Scan(string path, Guid wantedSet, ConcurrentBag<Packet> packets, CancellationToken token)
     {
         using var stream = OpenVolume(path);
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.MD5);
@@ -186,7 +188,7 @@ internal sealed class RecoveryArchive
         {
             while (TryHeader(stream, header, token, out long offset, out int length))
             {
-                if (Convert.ToHexString(header.AsSpan(32, 16)) != wantedSet)
+                if (new Guid(header.AsSpan(32, 16)) != wantedSet)
                 {
                     stream.Position = offset + length;
                     continue;
@@ -211,7 +213,7 @@ internal sealed class RecoveryArchive
                         remaining -= loaded;
                     }
                     if (hash.GetHashAndReset().AsSpan().SequenceEqual(header.AsSpan(16, 16)))
-                        packets.Add(new Packet(type, wantedSet, path, offset, length, data));
+                        packets.Add(new Packet(type, path, offset, length, data));
                 }
                 stream.Position = offset + length;
             }

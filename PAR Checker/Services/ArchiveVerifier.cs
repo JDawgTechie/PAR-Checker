@@ -1,6 +1,5 @@
 using System.Buffers;
 using System.Collections.Concurrent;
-using System.Diagnostics;
 using System.IO;
 using System.Security.Cryptography;
 using Microsoft.Win32.SafeHandles;
@@ -11,8 +10,8 @@ internal sealed record FileCheck(ProtectedFile File, string? InputPath, bool[] V
 internal sealed record ArchiveCheck(RecoveryArchive Archive, FileCheck[] Files)
 {
     internal string? Status { get; init; }
-    internal int MissingBlocks => Files.Where(file => file.File.Recoverable).Sum(file => file.Valid.Count(valid => !valid));
-    internal bool Complete => Files.All(file => file.Complete);
+    internal int MissingBlocks { get; } = Files.Where(file => file.File.Recoverable).Sum(file => file.Valid.Count(valid => !valid));
+    internal bool Complete { get; } = Files.All(file => file.Complete);
     internal bool CanRepair => Files.Any(file => !file.Complete && file.File.Recoverable) && MissingBlocks <= Archive.Recovery.Length;
 }
 
@@ -96,7 +95,8 @@ internal static class ArchiveVerifier
     {
         var missing = results.Select((result, index) => (result, index))
             .Where(item => item.result.File.Recoverable && item.result.InputPath == null && item.result.File.Length > 0)
-            .GroupBy(item => Path.GetDirectoryName(item.result.File.Path)!, StringComparer.OrdinalIgnoreCase);
+            .GroupBy(item => Path.GetDirectoryName(item.result.File.Path)!, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (missing.Length == 0) return;
         var protectedPaths = results.Select(result => result.File.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
         using var buffer = new DigestBuffer();
         foreach (var folder in missing)
@@ -185,15 +185,14 @@ internal static class ArchiveVerifier
 
 internal sealed class ProgressMeter(string stage, int total, IProgress<ArchiveProgress>? progress)
 {
-    private readonly Stopwatch clock = Stopwatch.StartNew();
     private int completed;
-    private long lastReported;
+    private long lastReported = Environment.TickCount64;
 
     internal void Advance()
     {
-        int done = Interlocked.Increment(ref completed);
         if (progress == null) return;
-        long now = clock.ElapsedMilliseconds;
+        int done = Interlocked.Increment(ref completed);
+        long now = Environment.TickCount64;
         long last = Interlocked.Read(ref lastReported);
         if (now - last >= 75 && Interlocked.CompareExchange(ref lastReported, now, last) == last)
             progress.Report(new ArchiveProgress(stage, (double)done / total));

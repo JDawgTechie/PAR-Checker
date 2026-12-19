@@ -10,7 +10,6 @@ namespace ParChecker
     {
         private const int DwmwaUseImmersiveDarkModeBefore20H1 = 19;
         private const int DwmwaUseImmersiveDarkMode = 20;
-        private const int DwmwaCloak = 13;
         private const int DwmwaBorderColor = 34;
         private const int DwmwaCaptionColor = 35;
         private const int DwmwaTextColor = 36;
@@ -29,12 +28,8 @@ namespace ParChecker
             SetBrush("QuietButtonBorderBrush", dark ? "#383E46" : "#D6DEE9");
             SetBrush("QuietButtonHoverBorderBrush", dark ? "#4A515B" : "#C8D3E1");
             SetBrush("RowHoverBrush", dark ? "#303A46" : "#EAF2FF");
-            SetBrush("RowHoverBorderBrush", dark ? "#4D6F9D" : "#BFD7FF");
-            SetBrush("RowArmedBrush", dark ? "#191C20" : "#CDD5DF");
             SetBrush("RowSelectedBrush", dark ? "#29384A" : "#E2EAF4");
-            SetBrush("RowSelectedDropBrush", dark ? "#36577C" : "#BBD4F5");
             SetBrush("DangerTextBrush", dark ? "#F08B94" : "#B91C1C");
-            SetBrush("SuccessBrush", dark ? "#7FB59D" : "#3F7A64");
         }
 
         public static void ApplyTitleBar(Window window, bool dark)
@@ -57,23 +52,6 @@ namespace ParChecker
             DwmSetWindowAttribute(handle, DwmwaTextColor, ref text, sizeof(int));
             DwmSetWindowAttribute(handle, DwmwaBorderColor, ref border, sizeof(int));
             RefreshTitleBar(handle);
-        }
-
-        public static void PrepareForShow(Window window, bool dark)
-        {
-            IntPtr handle = new WindowInteropHelper(window).EnsureHandle();
-            ApplyTitleBar(window, dark);
-            int cloaked = 1;
-            DwmSetWindowAttribute(handle, DwmwaCloak, ref cloaked, sizeof(int));
-            EventHandler revealHandler = null;
-            revealHandler = delegate
-            {
-                window.ContentRendered -= revealHandler;
-                DwmFlush();
-                int cloakedValue = 0;
-                DwmSetWindowAttribute(handle, DwmwaCloak, ref cloakedValue, sizeof(int));
-            };
-            window.ContentRendered += revealHandler;
         }
 
         private static void SetBrush(string key, string value)
