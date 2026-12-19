@@ -10,7 +10,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <SelfContained>false</SelfContained>
     <PublishSingleFile>true</PublishSingleFile>
-    <Version>0.2.1</Version>
+    <Version>0.2.2</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -23,8 +23,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Explorer\Embedded\x64.dll" LogicalName="ParChecker.Explorer.x64.dll" />
     <EmbeddedResource Include="Assets\PAR Checker.ico" LogicalName="ParChecker.Explorer.ico" />
-    <None Update="Explorer\Explorer-Licenses.txt" Link="Explorer-Licenses.txt" CopyToPublishDirectory="PreserveNewest"
-          ExcludeFromSingleFile="true" />
+    <EmbeddedResource Include="Explorer\Explorer-Licenses.txt" LogicalName="ParChecker.Explorer.Licenses" />
+    <EmbeddedResource Include="..\LICENSE" LogicalName="ParChecker.License" />
   </ItemGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
     <OutputPath>obj\Release\build\</OutputPath>
@@ -37,7 +37,7 @@
           Condition="'$(Configuration)' == 'Release' and '$(DesignTimeBuild)' != 'true'"
           DependsOnTargets="PrepareForPublish;ComputeAndCopyFilesToPublishDirectory">
     <Error Condition="!Exists('$(PublishDir)$(AssemblyName).exe')" Text="The single-file Release executable was not created." />
-    <Delete Files="$(PublishDir)$(AssemblyName).dll;$(PublishDir)$(AssemblyName).deps.json;$(PublishDir)$(AssemblyName).runtimeconfig.json" />
+    <Delete Files="$(PublishDir)$(AssemblyName).dll;$(PublishDir)$(AssemblyName).deps.json;$(PublishDir)$(AssemblyName).runtimeconfig.json;$(PublishDir)Explorer-Licenses.txt" />
     <Message Importance="High" Text="$(MSBuildProjectName) -> $(PublishedSingleFilePath)" />
   </Target>
   <Target Name="CleanReleaseOutput" AfterTargets="Clean" Condition="'$(Configuration)' == 'Release'">

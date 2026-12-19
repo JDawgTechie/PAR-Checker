@@ -1,0 +1,31 @@
+<Window x:Class="ParChecker.LicenseDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:ParChecker.Controls"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="Licenses" Width="600" SizeToContent="Height" ShowInTaskbar="False" WindowStartupLocation="CenterOwner"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        Style="{StaticResource AppWindowStyle}">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="38" ResizeBorderThickness="0" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+    </shell:WindowChrome.WindowChrome>
+    <Border x:Name="Frame" Style="{StaticResource WindowFrame}">
+        <DockPanel>
+            <Border Height="38" DockPanel.Dock="Top">
+                <TextBlock Text="PAR Checker" Margin="16,0,0,0" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Margin="16,14,16,16">
+                <TextBlock Text="Licenses" FontSize="20" FontWeight="SemiBold"/>
+                <ScrollViewer MaxHeight="340" Margin="0,14,0,24" CanContentScroll="True"
+                              HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                              AutomationProperties.Name="License text">
+                    <controls:RenderScrollSurface>
+                        <TextBlock x:Name="LicenseText" TextWrapping="Wrap" FontSize="13" LineHeight="20" Margin="0,0,10,0"/>
+                    </controls:RenderScrollSurface>
+                </ScrollViewer>
+                <Button Content="OK" MinWidth="96" HorizontalAlignment="Right"
+                        Style="{StaticResource Primary}" IsCancel="True" IsDefault="True" Click="CloseClick"/>
+            </StackPanel>
+        </DockPanel>
+    </Border>
+</Window>

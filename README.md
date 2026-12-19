@@ -52,10 +52,10 @@ Extract the ZIP and open `PAR Checker.exe`. The release includes `SHA256SUMS.txt
 
 ## Build from source
 
-Open `PAR Checker.slnx` and build in **Release**. The Windows x64 executable that requires .NET 10 appears in `PAR Checker/bin/Release`, alongside the Explorer helper notices.
+Open `PAR Checker.slnx` and build in **Release**. The Windows x64 executable that requires .NET 10 appears in `PAR Checker/bin/Release`.
 
 The project uses the included x64 Explorer helper. To rebuild that helper separately, run `PAR Checker/Explorer/BuildExplorer.ps1` with the path to the Windows x64 Clang C++ compiler from MSYS2 CLANG64.
 
 ## Licenses
 
-PAR Checker is licensed under the [MIT License](LICENSE). See the [Explorer helper notices](PAR%20Checker/Explorer/Explorer-Licenses.txt) for the bundled runtime licenses. The PAR2 file format is described in the [Parchive specification](https://parchive.sourceforge.net/docs/specifications/parity-volume-spec/article-spec.html).
+PAR Checker is licensed under the [MIT License](LICENSE). Open **Settings → Third-Party Licenses** to read the app license and the [Explorer helper notices](PAR%20Checker/Explorer/Explorer-Licenses.txt). The PAR2 file format is described in the [Parchive specification](https://parchive.sourceforge.net/docs/specifications/parity-volume-spec/article-spec.html).

@@ -177,6 +177,9 @@ public partial class MainWindow : Window
         ExplorerStatus.Visibility = Visibility.Visible;
     }
 
+    private void LicensesClick(object sender, RoutedEventArgs e) =>
+        new LicenseDialog { Owner = this }.ShowDialog();
+
     private void CanOpen(object sender, CanExecuteRoutedEventArgs e) =>
         e.CanExecute = initialized && operation == null && Workspace.Visibility == Visibility.Visible;
 
