@@ -35,7 +35,7 @@ Extract the ZIP and open `PAR Checker.exe`. The release includes `SHA256SUMS.txt
 2. PAR Checker checks sets as they load by default. To check manually, turn off automatic verification in **Settings** and click **Verify**. To rescan a folder after adding recovery files, clear the row selection and click **Verify**.
 3. Use the arrow beside a set to see its protected files. Click **Repair** to rebuild a repairable set. To repair several sets, select their group rows with Ctrl or Shift, then click **Repair All**. With no selection, **Repair All** processes every repairable set. Damaged originals are kept as `.damaged` backups by default.
 4. To make a recovery set, click **Create PAR2**, select the files to protect, and save the set alongside those files or in a parent folder. Choose the recovery percentage and optionally set a block size.
-5. To open sets from Explorer, register the file types under **Settings → Explorer Integration**. Right-click one or more PAR files and choose **PAR Checker**. On Windows 11, look under **Show more options**.
+5. Under **Settings → Explorer Integration**, click **Register** to register PAR1 and PAR2 files and add **PAR Checker** to their right-click menu. Enable **Show Create PAR2 commands in File Explorer** to add creation commands for files and folders. On Windows 11, look under **Show more options**. If you move the executable, open it from its new location and click **Re-Register** to update the registration. Click **Unregister** to remove the current registration.
 
 ## Requirements
 

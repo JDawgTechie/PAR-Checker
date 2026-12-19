@@ -5,6 +5,8 @@ using Microsoft.Win32;
 
 namespace ParChecker;
 
+internal enum ExplorerRegistrationState { Unregistered, Current, NeedsUpdate }
+
 internal static partial class ExplorerIntegration
 {
     private const string Classes = @"Software\Classes";
@@ -17,7 +19,7 @@ internal static partial class ExplorerIntegration
     private const string OpenVerb = @"\shell\ParChecker";
     private const string PreviousVerifyVerb = @"\shell\ParChecker.Verify";
     private const string PreviousAppName = "ParChecker";
-    private const int RegistrationVersion = 2;
+    private const int RegistrationVersion = 4;
     private static readonly string[] Par1Extensions = Enumerable.Range(1, 99).Select(number => $".p{number:00}").Prepend(".par").ToArray();
     private static readonly string[] Par2Extensions = [".par2"];
     private static readonly Lazy<(string Path, byte[] Bytes)> Helper = new(LoadHelper);
@@ -27,71 +29,109 @@ internal static partial class ExplorerIntegration
 
     private static string Executable => Environment.ProcessPath ?? throw new InvalidOperationException("The executable path is unavailable.");
 
-    internal static (bool Par1, bool Par2, bool Explorer) Read()
+    internal static (ExplorerRegistrationState State, bool CreateCommands) Read()
     {
-        using var associations = Registry.CurrentUser.OpenSubKey(Associations);
-        using var menu = Registry.CurrentUser.OpenSubKey(Classes + @"\Directory" + CreateVerb);
-        return (associations?.GetValue(".par") != null, associations?.GetValue(".par2") != null, menu != null);
-    }
-
-    internal static void RefreshIfNeeded(bool par1, bool par2, bool explorer)
-    {
-        if (!par1 && !par2 && !explorer) return;
         using var capabilities = Registry.CurrentUser.OpenSubKey(Capabilities);
-        if (!string.Equals(capabilities?.GetValue("Executable") as string, Executable, StringComparison.OrdinalIgnoreCase) ||
-            !Equals(capabilities?.GetValue("RegistrationVersion"), RegistrationVersion) ||
-            !File.Exists(IconPath) ||
-            ((par1 || par2) && !File.Exists(Helper.Value.Path)))
-            Apply(par1, par2, explorer);
+        using var associations = Registry.CurrentUser.OpenSubKey(Associations);
+        using var classes = Registry.CurrentUser.OpenSubKey(Classes);
+        using var createMenu = classes?.OpenSubKey(@"Directory" + CreateVerb);
+        using var createFileMenu = classes?.OpenSubKey("*" + CreateVerb);
+        using var par1Menu = classes?.OpenSubKey(@"SystemFileAssociations\.par" + OpenVerb);
+        using var par2Menu = classes?.OpenSubKey(@"SystemFileAssociations\.par2" + OpenVerb);
+        using var volumeMenu = classes?.OpenSubKey(@"SystemFileAssociations\.p01" + OpenVerb);
+        bool createCommands = createMenu != null || createFileMenu != null;
+        bool par1 = associations?.GetValue(".par") != null;
+        bool par2 = associations?.GetValue(".par2") != null;
+        string? path = capabilities?.GetValue("Executable") as string;
+        if (path == null && !par1 && !par2 && !createCommands && par1Menu == null && par2Menu == null && volumeMenu == null)
+            return (ExplorerRegistrationState.Unregistered, false);
+
+        using var server = classes?.OpenSubKey(Server);
+        using var native = server?.OpenSubKey("InprocServer32");
+        bool current = par1 && par2 && string.Equals(path, Executable, StringComparison.OrdinalIgnoreCase) &&
+            Equals(capabilities?.GetValue("RegistrationVersion"), RegistrationVersion) && File.Exists(IconPath) &&
+            par1Menu != null && par2Menu != null && volumeMenu != null &&
+            (!createCommands || (createMenu != null && createFileMenu != null)) && File.Exists(Helper.Value.Path) &&
+            string.Equals(server?.GetValue("Executable") as string, path, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(native?.GetValue("") as string, Helper.Value.Path, StringComparison.OrdinalIgnoreCase);
+        return (current ? ExplorerRegistrationState.Current : ExplorerRegistrationState.NeedsUpdate, createCommands);
     }
 
-    internal static void Apply(bool par1, bool par2, bool explorer)
+    internal static void Register(bool createCommands) => Configure(true, createCommands);
+
+    internal static void Unregister() => Configure(false, false);
+
+    internal static bool SetCreateCommands(bool enabled)
+    {
+        using var capabilities = Registry.CurrentUser.OpenSubKey(Capabilities);
+        if (capabilities?.GetValue("Executable") is not string path || string.IsNullOrWhiteSpace(path)) return false;
+        using var classes = Registry.CurrentUser.CreateSubKey(Classes);
+        if (enabled) InstallAsset(IconPath, ReadResource("ParChecker.Explorer.ico"));
+        WriteCreateCommands(classes, path, enabled);
+        NotifyShell(0x08000000, 0, 0, 0);
+        return true;
+    }
+
+    private static void Configure(bool registered, bool createCommands)
     {
         string executable = Executable;
         string command = $"\"{executable}\" \"%1\"";
-        string icon = IconPath;
-        bool associate = par1 || par2;
-        if (associate || explorer) InstallAsset(icon, ReadResource("ParChecker.Explorer.ico"));
-        if (associate)
-        {
-            var helper = Helper.Value;
-            InstallAsset(helper.Path, helper.Bytes);
-        }
+        if (registered) InstallAsset(IconPath, ReadResource("ParChecker.Explorer.ico"));
 
         using var classes = Registry.CurrentUser.CreateSubKey(Classes);
         using var associations = Registry.CurrentUser.CreateSubKey(Associations);
         using var capabilities = Registry.CurrentUser.CreateSubKey(Capabilities);
         using var apps = Registry.CurrentUser.CreateSubKey(RegisteredApps);
-        capabilities.SetValue("ApplicationName", App.DisplayName);
-        capabilities.SetValue("ApplicationDescription", "Verify, repair, and create parity recovery sets.");
-        capabilities.SetValue("ApplicationIcon", icon);
-        RegisterFormat(classes, associations, Par1Extensions, "ParChecker.PAR1", "PAR1 recovery file", command, icon, par1);
-        RegisterFormat(classes, associations, Par2Extensions, "ParChecker.PAR2", "PAR2 recovery file", command, icon, par2);
+        WriteRecoveryCommands(classes, executable, registered);
+        WriteCreateCommands(classes, executable, registered && createCommands);
+        RegisterFormat(classes, associations, Par1Extensions, "ParChecker.PAR1", "PAR1 recovery file", command, IconPath, registered);
+        RegisterFormat(classes, associations, Par2Extensions, "ParChecker.PAR2", "PAR2 recovery file", command, IconPath, registered);
         apps.DeleteValue(PreviousAppName, false);
-        if (associate)
+        if (registered)
         {
+            capabilities.SetValue("ApplicationName", App.DisplayName);
+            capabilities.SetValue("ApplicationDescription", "Verify, repair, and create parity recovery sets.");
+            capabilities.SetValue("ApplicationIcon", IconPath);
+            capabilities.SetValue("Executable", executable);
+            capabilities.SetValue("RegistrationVersion", RegistrationVersion, RegistryValueKind.DWord);
             apps.SetValue(App.DisplayName, Capabilities);
-            using var server = classes.CreateSubKey(Server);
-            server.SetValue("Executable", executable);
-            using var inProcess = server.CreateSubKey("InprocServer32");
-            inProcess.SetValue("", Helper.Value.Path);
-            inProcess.SetValue("ThreadingModel", "Apartment");
         }
         else
         {
             apps.DeleteValue(App.DisplayName, false);
-            classes.DeleteSubKeyTree(Server, false);
+            Registry.CurrentUser.DeleteSubKeyTree(Capabilities, false);
         }
 
-        string create = $"\"{executable}\" --create \"%1\"";
-        SetVerb(classes, "*" + CreateVerb, $"Create PAR2 with {App.DisplayName}", create, icon, explorer);
-        SetVerb(classes, "Directory" + CreateVerb, $"Create PAR2 with {App.DisplayName}", create, icon, explorer);
-        capabilities.SetValue("Executable", executable);
-        capabilities.SetValue("RegistrationVersion", RegistrationVersion, RegistryValueKind.DWord);
-        if (!associate && !explorer)
-            Registry.CurrentUser.DeleteSubKeyTree(Capabilities, false);
-
         NotifyShell(0x08000000, 0, 0, 0);
+    }
+
+    private static void WriteRecoveryCommands(RegistryKey classes, string executable, bool enabled)
+    {
+        if (enabled)
+        {
+            var helper = Helper.Value;
+            InstallAsset(helper.Path, helper.Bytes);
+            using var server = classes.CreateSubKey(Server);
+            server.SetValue("Executable", executable);
+            using var inProcess = server.CreateSubKey("InprocServer32");
+            inProcess.SetValue("", helper.Path);
+            inProcess.SetValue("ThreadingModel", "Apartment");
+        }
+        else classes.DeleteSubKeyTree(Server, false);
+
+        foreach (string extension in Par1Extensions.Concat(Par2Extensions))
+        {
+            string path = @"SystemFileAssociations\" + extension;
+            classes.DeleteSubKeyTree(path + PreviousVerifyVerb, false);
+            SetRecoveryVerb(classes, path + OpenVerb, IconPath, enabled);
+        }
+    }
+
+    private static void WriteCreateCommands(RegistryKey classes, string executable, bool enabled)
+    {
+        string create = $"\"{executable}\" --create \"%1\"";
+        SetVerb(classes, "*" + CreateVerb, $"Create PAR2 with {App.DisplayName}", create, IconPath, enabled);
+        SetVerb(classes, "Directory" + CreateVerb, $"Create PAR2 with {App.DisplayName}", create, IconPath, enabled);
     }
 
     private static void RegisterFormat(RegistryKey classes, RegistryKey associations, string[] extensions,
@@ -111,9 +151,6 @@ internal static partial class ExplorerIntegration
         foreach (string extension in extensions)
         {
             string openWithPath = extension + @"\OpenWithProgids";
-            string associationPath = @"SystemFileAssociations\" + extension;
-            classes.DeleteSubKeyTree(associationPath + PreviousVerifyVerb, false);
-            SetRecoveryVerb(classes, associationPath + OpenVerb, icon, enable);
             if (enable)
             {
                 using var openWith = classes.CreateSubKey(openWithPath);

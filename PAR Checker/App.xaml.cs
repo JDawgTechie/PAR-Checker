@@ -106,6 +106,8 @@ internal sealed class ParSettings
     public bool RemoveRecoveryVolumes { get; set; }
     public bool Recycle { get; set; } = true;
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public bool? ExplorerCommands { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? DataFolder { get; set; }
     public string? WindowBounds { get; set; }
     public bool Maximized { get; set; }

@@ -145,37 +145,69 @@ public partial class MainWindow : Window
     {
         try
         {
-            var (par1, par2, explorer) = ExplorerIntegration.Read();
-            ExplorerIntegration.RefreshIfNeeded(par1, par2, explorer);
-            AssociatePar1.IsChecked = par1;
-            AssociatePar2.IsChecked = par2;
-            ExplorerMenu.IsChecked = explorer;
+            var (state, commands) = ExplorerIntegration.Read();
+            ExplorerRegisterButton.IsEnabled = ExplorerMenu.IsEnabled = true;
+            ExplorerMenu.IsChecked = state == ExplorerRegistrationState.Unregistered ? App.Settings.ExplorerCommands == true : commands;
+            ExplorerRegisterButton.Content = state switch
+            {
+                ExplorerRegistrationState.Current => "Unregister",
+                ExplorerRegistrationState.NeedsUpdate => "Re-Register",
+                _ => "Register"
+            };
+            ExplorerStatus.Text = state switch
+            {
+                ExplorerRegistrationState.Current => "Registered for this copy of PAR Checker",
+                ExplorerRegistrationState.NeedsUpdate => "Registration needs updating for this copy of PAR Checker",
+                _ when ExplorerMenu.IsChecked == true => "For this change to take effect, Explorer integration must be registered.",
+                _ => "PAR Checker is not registered"
+            };
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        catch (Exception error) when (IsExplorerRegistrationError(error))
         {
-            SetExplorerStatus(error.Message);
+            ExplorerRegisterButton.IsEnabled = ExplorerMenu.IsEnabled = false;
+            ExplorerStatus.Text = error.Message;
         }
     }
 
-    private void ExplorerChanged(object sender, RoutedEventArgs e)
+    private void ExplorerRegisterClick(object sender, RoutedEventArgs e)
     {
         try
         {
-            ExplorerIntegration.Apply(AssociatePar1.IsChecked == true, AssociatePar2.IsChecked == true, ExplorerMenu.IsChecked == true);
-            SetExplorerStatus("Explorer options saved.");
-        }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException)
-        {
-            SetExplorerStatus(error.Message);
+            var (state, _) = ExplorerIntegration.Read();
+            bool commands = ExplorerMenu.IsChecked == true;
+            if (state == ExplorerRegistrationState.Current) ExplorerIntegration.Unregister();
+            else ExplorerIntegration.Register(commands);
+            App.Settings.ExplorerCommands = commands;
+            App.SaveSettings();
             ReadExplorerOptions();
+        }
+        catch (Exception error) when (IsExplorerRegistrationError(error))
+        {
+            ReadExplorerOptions();
+            ExplorerStatus.Text = error.Message;
         }
     }
 
-    private void SetExplorerStatus(string message)
+    private void ExplorerCommandsClick(object sender, RoutedEventArgs e)
     {
-        ExplorerStatus.Text = message;
-        ExplorerStatus.Visibility = Visibility.Visible;
+        try
+        {
+            bool enabled = ExplorerMenu.IsChecked == true;
+            bool applied = ExplorerIntegration.SetCreateCommands(enabled);
+            App.Settings.ExplorerCommands = enabled;
+            App.SaveSettings();
+            ReadExplorerOptions();
+            if (!applied && enabled) ExplorerStatus.Text = "For this change to take effect, Explorer integration must be registered.";
+        }
+        catch (Exception error) when (IsExplorerRegistrationError(error))
+        {
+            ReadExplorerOptions();
+            ExplorerStatus.Text = error.Message;
+        }
     }
+
+    private static bool IsExplorerRegistrationError(Exception error) =>
+        error is IOException or UnauthorizedAccessException or InvalidOperationException or System.Security.SecurityException;
 
     private void LicensesClick(object sender, RoutedEventArgs e) =>
         new LicenseDialog { Owner = this }.ShowDialog();

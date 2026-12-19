@@ -148,8 +148,8 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Size" Width="118" Binding="{Binding Size}"/>
-                                <DataGridTemplateColumn Header="Status" Width="152">
+                                <DataGridTextColumn Header="Size" Width="118" MinWidth="118" Binding="{Binding Size}"/>
+                                <DataGridTemplateColumn Header="Status" Width="152" MinWidth="152">
                                     <DataGridTemplateColumn.CellStyle>
                                         <Style TargetType="DataGridCell" BasedOn="{StaticResource {x:Type DataGridCell}}">
                                             <Style.Triggers>
@@ -162,8 +162,9 @@
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <Grid MinHeight="18">
-                                                <TextBlock x:Name="GroupStatusText" Text="{Binding Status}"
-                                                           TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                                <controls:FadingTextClip x:Name="GroupStatusText" VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Status}"/>
+                                                </controls:FadingTextClip>
                                                 <ProgressBar x:Name="GroupProgressBar" Visibility="Collapsed" Height="6"
                                                              Maximum="100" Value="{Binding Group.ProgressPercent, Mode=OneWay}"
                                                              AutomationProperties.Name="Recovery set progress"/>
@@ -181,7 +182,7 @@
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTextColumn Header="Blocks to Recover" Width="145" Binding="{Binding Missing}"/>
+                                <DataGridTextColumn Header="Blocks to Recover" Width="145" MinWidth="145" Binding="{Binding Missing}"/>
                             </DataGrid.Columns>
                         </DataGrid>
                         <TextBlock x:Name="EmptyHint" Text="No recovery set open" HorizontalAlignment="Center" VerticalAlignment="Center"
@@ -247,15 +248,17 @@
                         </Border>
                         <Border Style="{StaticResource GalleryPanel}" Margin="0,12,0,0">
                             <StackPanel>
-                                <TextBlock Text="Explorer Integration" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,12"/>
-                                <CheckBox x:Name="AssociatePar2" Content="Register PAR Checker for PAR2 files (.par2)"
-                                          Click="ExplorerChanged" Margin="0,0,0,10"/>
-                                <CheckBox x:Name="AssociatePar1" Content="Register PAR Checker for PAR1 files (.par, .p01–.p99)"
-                                          Click="ExplorerChanged" Margin="0,0,0,10"/>
-                                <CheckBox x:Name="ExplorerMenu" Content="Show Create PAR2 commands in File Explorer"
-                                          Click="ExplorerChanged"/>
-                                <TextBlock x:Name="ExplorerStatus" Foreground="{DynamicResource MutedBrush}"
-                                           TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+                                <DockPanel Margin="0,0,0,12">
+                                    <Button x:Name="ExplorerRegisterButton" DockPanel.Dock="Right" Content="Register"
+                                            Margin="12,0,0,0" VerticalAlignment="Center" Style="{StaticResource QuietButton}"
+                                            Click="ExplorerRegisterClick"/>
+                                    <StackPanel>
+                                        <TextBlock Text="Explorer Integration" FontSize="20" FontWeight="SemiBold"/>
+                                        <TextBlock x:Name="ExplorerStatus" Foreground="{DynamicResource MutedBrush}"
+                                                   TextWrapping="Wrap" Margin="0,4,0,0" AutomationProperties.LiveSetting="Polite"/>
+                                    </StackPanel>
+                                </DockPanel>
+                                <CheckBox x:Name="ExplorerMenu" Content="Show Create PAR2 commands in File Explorer" Click="ExplorerCommandsClick"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource GalleryPanel}" Margin="0,12,0,0">
