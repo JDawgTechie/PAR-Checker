@@ -6,7 +6,7 @@ PAR Checker is a Windows app for creating PAR2 recovery sets, verifying PAR1 and
 
 ## Features
 
-- **Over 50× faster repair in testing against QuickPar.** On the same damaged test set, QuickPar took about 2 minutes 50 seconds and PAR Checker took about 2.5 seconds. These were hands-on timings. Results vary with the files, damage, and hardware.
+- **Over 50× faster repair in testing against QuickPar.** On the same damaged test set, QuickPar took about 2 minutes 50 seconds and PAR Checker took about 2.5 seconds. These were hands-on timings. Results vary with the files, damage, and hardware. (Full Disclosure - AMD 3970X 64 Threads)
 - **Create PAR2 recovery sets.** Choose the amount of recovery data and let the app pick a block size, or specify one yourself.
 - **Verify PAR1 and PAR2 sets.** See which files are intact, damaged, or missing and whether enough recovery data is available.
 - **Rebuild damaged or missing files.** Repair from the available PAR or PAR2 recovery volumes, then check the reconstructed files before replacing damaged originals.
